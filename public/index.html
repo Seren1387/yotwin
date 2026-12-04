@@ -391,7 +391,7 @@
     <div id="results-section">
       <div class="results-header">
         <h2>Your Spotify Twins</h2>
-        <button class="reset-btn" onclick="resetApp()">Upload another</button>
+        <div class="nav-actions"><button class="reset-btn" type="button" id="back-btn">← Back</button><button class="reset-btn" type="button" id="upload-another-btn">Upload another</button></div>
       </div>
       <div class="your-screenshots" id="your-screenshots" hidden>
         <div class="your-screenshots-title">Your Screenshots</div>
@@ -654,9 +654,12 @@
       document.getElementById('results-section').style.display = 'none';
       document.getElementById('upload-section').style.display = 'block';
       document.getElementById('home-ads-grid').style.display = 'grid';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     document.getElementById('add-screenshot-btn').addEventListener('click', resetApp);
+    document.getElementById('back-btn').addEventListener('click', resetApp);
+    document.getElementById('upload-another-btn').addEventListener('click', resetApp);
 
     const cardState = { all: [], filtered: [], index: 0, grid: false, dragStart: null };
     const deepLinkParams = new URLSearchParams(window.location.search);
@@ -794,6 +797,7 @@
       document.addEventListener('pointerdown', (event) => { if (!host.contains(event.target)) close(); });
     }
     attachLocationAutocomplete(byId('card-location'));
+    loadResultsSocialBar();
     const deepLinkEmail = deepLinkParams.get('email');
     if (deepLinkParams.get('view') === 'cards') openCards();
     else if (deepLinkEmail) {
