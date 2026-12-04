@@ -3,6 +3,7 @@ const express = require('express');
 const multer = require('multer');
 const { createClient } = require('@supabase/supabase-js');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { Resend } = require('resend');
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -13,6 +14,9 @@ const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
+const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+const resendFrom = process.env.RESEND_FROM || 'Yotwin <onboarding@resend.dev>';
 const geminiKeys = (process.env.GEMINI_KEYS || process.env.GEMINI_API_KEY || '')
   .split(',')
   .map((key) => key.trim())
@@ -54,6 +58,22 @@ function formatSocialHandle(platform, rawId) {
 
 function isValidGmail(email) {
   return /^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(String(email || '').trim());
+}
+
+const isSeedEmail = (email) => String(email || '').toLowerCase().endsWith('@seed.local');
+
+async function sendTeaserEmail({ to, subject, href, buttonText }) {
+  if (!resend || !to) return;
+  try {
+    await resend.emails.send({
+      from: resendFrom,
+      to,
+      subject,
+      html: `<p>You have a new Spotify Twin match on Yotwin.</p><p><a href="${href}">${buttonText}</a></p>`,
+    });
+  } catch (error) {
+    console.warn('Resend email failed:', error.message);
+  }
 }
 
 app.post('/api/match', upload.single('screenshot'), async (req, res) => {
@@ -181,7 +201,7 @@ app.post('/api/match', upload.single('screenshot'), async (req, res) => {
     if (matchHandles.length) {
       const { data: matchedProfiles, error: matchedProfilesError } = await supabase
         .from('profiles')
-        .select('social_handle, image_url, image_urls, screenshots_meta, extracted_artists, age, gender, star_sign')
+        .select('id, email, social_handle, image_url, image_urls, screenshots_meta, extracted_artists, age, gender, star_sign')
         .in('social_handle', matchHandles);
       if (matchedProfilesError) throw matchedProfilesError;
       profilesByHandle = new Map((matchedProfiles || []).map((profile) => [profile.social_handle, profile]));
@@ -247,7 +267,7 @@ app.post('/api/match', upload.single('screenshot'), async (req, res) => {
     // 7. Replace an old profile with the merged profile details.
     await supabase.from('profiles').delete().eq('email', cleanEmail);
     await supabase.from('profiles').delete().eq('social_handle', socialHandle);
-    const { error: insertError } = await supabase.from('profiles').insert({
+    const { data: currentProfile, error: insertError } = await supabase.from('profiles').insert({
       email: cleanEmail,
       social_handle: socialHandle,
       image_url: publicUrl,
@@ -258,8 +278,18 @@ app.post('/api/match', upload.single('screenshot'), async (req, res) => {
       age: cleanAge,
       gender: cleanGender || null,
       star_sign: cleanStarSign || null,
-    });
+    }).select('id, email').single();
     if (insertError) throw insertError;
+
+    if (!isSeedEmail(cleanEmail) && currentProfile) {
+      for (const match of matches.filter((item) => item.similarity >= 0.65 && !isSeedEmail(item.email) && item.email && item.id)) {
+        const pct = Math.round(match.similarity * 100);
+        await Promise.all([
+          sendTeaserEmail({ to: match.email, subject: `🔥 Someone matched ${pct}% with your Spotify Wrapped on Yotwin!`, buttonText: 'Reveal Your Match →', href: `${appUrl}/?email=${encodeURIComponent(match.email)}&highlightMatch=${encodeURIComponent(currentProfile.id)}` }),
+          sendTeaserEmail({ to: cleanEmail, subject: `🔥 You matched ${pct}% with a Spotify Twin on Yotwin!`, buttonText: 'View Your Match →', href: `${appUrl}/?email=${encodeURIComponent(cleanEmail)}&highlightMatch=${encodeURIComponent(match.id)}` }),
+        ]);
+      }
+    }
 
     res.json({ success: true, yourImageUrls: mergedImageUrls, matches });
   } catch (err) {
@@ -280,8 +310,15 @@ app.get('/api/my-matches', async (req, res) => {
     if (!profile) return res.status(404).json({ error: 'Profile not found.' });
     const { data: rawMatches, error } = await supabase.rpc('match_profiles', { query_embedding: profile.embedding, match_count: 12, exclude_email: profile.email, exclude_handle: profile.social_handle });
     if (error) throw error;
+    const matchHandles = [...new Set((rawMatches || []).map((match) => match.social_handle).filter(Boolean))];
+    const { data: matchProfiles, error: matchProfilesError } = matchHandles.length
+      ? await supabase.from('profiles').select('id, email, social_handle, image_url, image_urls, extracted_artists, age, gender, star_sign').in('social_handle', matchHandles)
+      : { data: [], error: null };
+    if (matchProfilesError) throw matchProfilesError;
+    const profilesByHandle = new Map((matchProfiles || []).map((item) => [item.social_handle, item]));
     const ownSets = [profile.extracted_artists || [], ...(profile.screenshots_meta || []).map((s) => s.artists || [])].map((artists) => artists.map((artist) => String(artist).toLowerCase()));
-    const matches = (rawMatches || []).map((match) => {
+    const matches = (rawMatches || []).map((rawMatch) => {
+      const match = { ...rawMatch, ...(profilesByHandle.get(rawMatch.social_handle) || {}) };
       const artists = Array.isArray(match.extracted_artists) ? match.extracted_artists : [];
       const shared = ownSets.map((set) => artists.filter((artist) => set.some((mine) => mine === String(artist).toLowerCase() || mine.includes(String(artist).toLowerCase()) || String(artist).toLowerCase().includes(mine)))).sort((a, b) => b.length - a.length)[0] || [];
       const base = Math.max(0, (Number(match.similarity) - 0.65) / 0.30);
@@ -295,7 +332,12 @@ app.get('/api/my-matches', async (req, res) => {
 app.get('/api/twin-cards', async (_req, res) => {
   const { data, error } = await supabase.from('twin_cards').select('*').order('created_at', { ascending: false });
   if (error) return res.status(500).json({ error: error.message });
-  res.json({ cards: data || [] });
+  const cards = (data || []).sort((a, b) => {
+    const seedDifference = Number(isSeedEmail(a.email)) - Number(isSeedEmail(b.email));
+    if (seedDifference) return seedDifference;
+    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+  });
+  res.json({ cards });
 });
 
 app.post('/api/twin-cards', async (req, res) => {
@@ -330,6 +372,25 @@ app.post('/api/twin-cards', async (req, res) => {
       custom_note: String(body.customNote || '').trim().slice(0, 1000),
     }).select().single();
     if (error) throw error;
+    if (!isSeedEmail(email)) {
+      const { data: existingCards, error: existingCardsError } = await supabase.from('twin_cards').select('*');
+      if (!existingCardsError) {
+        const newArtists = new Set((data.artists_in_common || []).map((artist) => String(artist).toLowerCase()));
+        const match = (existingCards || []).find((card) => {
+          if (card.id === data.id || isSeedEmail(card.email) || card.email === data.email) return false;
+          const sharedArtist = (card.artists_in_common || []).some((artist) => newArtists.has(String(artist).toLowerCase()));
+          const sameSign = data.twin_sign && card.twin_sign && data.twin_sign === card.twin_sign;
+          const sameLocation = data.twin_location && card.twin_location && data.twin_location.toLowerCase() === card.twin_location.toLowerCase();
+          return sameSign && (sharedArtist || sameLocation);
+        });
+        if (match) {
+          await Promise.all([
+            sendTeaserEmail({ to: data.email, subject: '🔥 You have a Missing Twin match on Yotwin!', buttonText: 'See Your Twin Match →', href: `${appUrl}/?view=cards&highlightCard=${encodeURIComponent(match.id)}` }),
+            sendTeaserEmail({ to: match.email, subject: '🔥 You have a Missing Twin match on Yotwin!', buttonText: 'See Your Twin Match →', href: `${appUrl}/?view=cards&highlightCard=${encodeURIComponent(data.id)}` }),
+          ]);
+        }
+      }
+    }
     res.status(201).json({ card: data });
   } catch (error) {
     res.status(500).json({ error: error.message || 'Unable to create card.' });

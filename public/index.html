@@ -287,6 +287,9 @@
     .missing-card h3 { font: 800 1.7rem var(--display); letter-spacing: -.04em; margin-bottom: 4px; }
     .missing-kicker { color: var(--accent); font-size: .76rem; font-weight: 700; letter-spacing: .1em; }
     .posted-by-you { display: inline-block; margin: 7px 0; color: #b6ffd0; background: rgba(76, 196, 122, 0.12); border: 1px solid rgba(93, 221, 141, 0.42); border-radius: 99px; padding: 4px 9px; font-size: .74rem; font-weight: 700; }
+    .live-user { display: inline-block; margin: 7px 0; color: #ffe5f0; background: rgba(255,79,135,.14); border: 1px solid rgba(255,79,135,.42); border-radius: 99px; padding: 4px 9px; font-size: .74rem; font-weight: 700; }
+    .your-match { border-color: #ff8bb1 !important; box-shadow: 0 0 0 2px rgba(255,79,135,.32), 0 0 28px rgba(255,79,135,.45) !important; }
+    .your-match-badge { left: 12px; right: auto; background: #ff7c38; }
     .social-badge { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 12px; padding: 7px 10px; color: #eee8f6; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 10px; font-size: .84rem; font-weight: 600; }
     .missing-meta { color: var(--muted); margin: 8px 0 14px; font-size: .88rem; }
     .missing-note { color: #ddd6e8; font: italic 1.12rem/1.35 var(--serif); margin: 12px 0 16px; }
@@ -527,7 +530,11 @@
         yourScreenshotsList.appendChild(img);
       });
 
-      if (!Array.isArray(matches) || !matches.length) {
+      const orderedMatches = Array.isArray(matches)
+        ? [...matches].sort((a, b) => Number(String(b.id) === highlightedMatchId) - Number(String(a.id) === highlightedMatchId))
+        : [];
+
+      if (!orderedMatches.length) {
         const empty = el('div', 'card', 'You are the first one here! Your profile is saved—we will email you when your twin joins.');
         empty.textContent = "We couldn't find your twin on the spot, but we are actively finding it — we will send you an email the second they join!";
         empty.style.gridColumn = '1/-1';
@@ -536,12 +543,13 @@
         return;
       }
 
-      matches.forEach((twin, i) => {
+      orderedMatches.forEach((twin, i) => {
         const pct = Math.max(0, Math.min(100, Math.round(Number(twin.similarity) * 100) || 0));
         const handle = String(twin.social_handle ?? '');
         const rawHandle = handle.includes(':') ? handle.slice(handle.indexOf(':') + 1).trim() : handle;
 
         const card = el('div', 'twin-card');
+        if (String(twin.id) === highlightedMatchId) card.classList.add('your-match');
         card.style.animationDelay = (i * 0.09) + 's';
 
         const top = document.createElement('div');
@@ -588,6 +596,7 @@
           }
         }
         imgWrap.appendChild(el('span', 'badge', pct + '% Twin'));
+        if (String(twin.id) === highlightedMatchId) imgWrap.appendChild(el('span', 'badge your-match-badge', '🔥 Your Match'));
 
         const body = el('div', 'twin-body');
         const age = Number(twin.age);
@@ -649,6 +658,9 @@
     document.getElementById('add-screenshot-btn').addEventListener('click', resetApp);
 
     const cardState = { all: [], filtered: [], index: 0, grid: false, dragStart: null };
+    const deepLinkParams = new URLSearchParams(window.location.search);
+    const highlightedCardId = deepLinkParams.get('highlightCard');
+    const highlightedMatchId = deepLinkParams.get('highlightMatch');
     const byId = (id) => document.getElementById(id);
     function showModal(id) { byId(id).hidden = false; }
     function hideModal(id) { byId(id).hidden = true; }
@@ -663,8 +675,11 @@
     function isMyCard(card) { const user = currentUser(); return Boolean(user.email && card.email === user.email) || Boolean(user.socialHandle && card.social_handle === user.socialHandle); }
     function renderMissingCard(card) {
       const node = el('article', 'missing-card');
+      if (String(card.id) === highlightedCardId) node.classList.add('your-match');
       node.appendChild(el('div', 'missing-kicker', 'MY TWIN'));
       if (isMyCard(card)) node.appendChild(el('span', 'posted-by-you', 'Posted by You'));
+      else if (!String(card.email || '').toLowerCase().endsWith('@seed.local')) node.appendChild(el('span', 'live-user', '✨ Live User'));
+      if (String(card.id) === highlightedCardId) node.appendChild(el('span', 'matched-tag', '🔥 Your Match'));
       node.appendChild(el('h3', '', cardValue(card, 'twin_location') || 'Somewhere out there'));
       const meta = [card.twin_age, cardValue(card, 'twin_sign')].filter(Boolean).join(' • ');
       if (meta) node.appendChild(el('p', 'missing-meta', meta));
@@ -703,7 +718,8 @@
         const text = cardValue(card, 'twin_location').toLowerCase();
         return (!sign || card.twin_sign === sign) && inAge && (!query || text.includes(query));
       });
-      cardState.index = 0; renderCards();
+      const highlightedIndex = cardState.filtered.findIndex((card) => String(card.id) === highlightedCardId);
+      cardState.index = highlightedIndex >= 0 ? highlightedIndex : 0; renderCards();
     }
     function renderCards() {
       const deck = byId('cards-deck'); const grid = byId('cards-grid'); deck.replaceChildren(); grid.replaceChildren();
@@ -777,7 +793,15 @@
       document.addEventListener('pointerdown', (event) => { if (!host.contains(event.target)) close(); });
     }
     attachLocationAutocomplete(byId('card-location'));
-    if (!localStorage.getItem('yotwin:intro-seen')) showModal('intro-modal');
+    const deepLinkEmail = deepLinkParams.get('email');
+    if (deepLinkParams.get('view') === 'cards') openCards();
+    else if (deepLinkEmail) {
+      fetch(`/api/my-matches?email=${encodeURIComponent(deepLinkEmail)}`)
+        .then((response) => response.json().then((data) => ({ response, data })))
+        .then(({ response, data }) => { if (!response.ok) throw new Error(data.error || 'Could not load your match'); renderResults(data.matches, []); })
+        .catch((error) => showToast(error.message));
+    }
+    if (!localStorage.getItem('yotwin:intro-seen') && !deepLinkEmail && deepLinkParams.get('view') !== 'cards') showModal('intro-modal');
   </script>
 </body>
 </html>
