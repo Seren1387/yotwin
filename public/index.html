@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yotwin — Find Your Spotify Twins</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Serif:ital@1&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #07060b;
+      --surface: rgba(255, 255, 255, 0.035);
+      --surface-solid: #100e17;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3eef9;
+      --muted: #8f879f;
+      --accent: #ff4f87;
+      --accent-soft: rgba(255, 79, 135, 0.16);
+      --violet: #6a4dff;
+      --display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+      --serif: "Instrument Serif", Georgia, serif;
+      --body: "Instrument Sans", system-ui, -apple-system, sans-serif;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { color-scheme: dark; }
+    body {
+      font-family: var(--body);
+      background: var(--ink);
+      color: var(--text);
+      padding-bottom: 96px;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font-family: inherit; }
+
+    /* ambient background: two slow light pools + film grain */
+    body::before {
+      content: "";
+      position: fixed; inset: -20%;
+      background:
+        radial-gradient(40% 35% at 18% 12%, rgba(106, 77, 255, 0.22), transparent 70%),
+        radial-gradient(35% 30% at 85% 78%, rgba(255, 79, 135, 0.16), transparent 70%);
+      animation: drift 22s ease-in-out infinite alternate;
+      z-index: 0; pointer-events: none;
+    }
+    body::after {
+      content: "";
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+      opacity: 0.07;
+      mix-blend-mode: overlay;
+      z-index: 0; pointer-events: none;
+    }
+    @keyframes drift {
+      from { transform: translate3d(-2%, -1%, 0) scale(1); }
+      to   { transform: translate3d(3%, 2%, 0) scale(1.08); }
+    }
+
+    header, .container { position: relative; z-index: 1; }
+
+    header {
+      max-width: 680px; margin: 0 auto; padding: 22px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 10px;
+    }
+    .logo {
+      font-family: var(--display);
+      font-weight: 800; font-size: 1.4rem; letter-spacing: -0.04em;
+      color: var(--text);
+    }
+    .coffee-btn {
+      color: #ffd97a; text-decoration: none; font-weight: 600; font-size: 0.85rem;
+      padding: 8px 15px; border-radius: 99px;
+      border: 1px solid rgba(255, 217, 122, 0.28);
+      background: rgba(255, 217, 122, 0.06);
+      transition: background 0.3s var(--ease), border-color 0.3s var(--ease), transform 0.3s var(--ease);
+    }
+    .coffee-btn:hover { background: rgba(255, 217, 122, 0.14); border-color: rgba(255, 217, 122, 0.5); transform: translateY(-1px); }
+    .nav-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
+    .nav-btn, .how-btn { background: rgba(255,255,255,0.04); color: var(--text); border: 1px solid var(--line); border-radius: 99px; padding: 7px 10px; font: 600 0.78rem var(--body); cursor: pointer; }
+    .how-btn { color: var(--muted); }
+    .nav-btn:hover, .how-btn:hover { border-color: var(--accent); color: var(--text); }
+
+    .container { max-width: 680px; margin: 40px auto; padding: 0 16px; }
+
+    h1 {
+      text-align: center;
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: clamp(2.5rem, 9vw, 3.9rem);
+      line-height: 0.98; letter-spacing: -0.045em;
+      margin-bottom: 18px;
+    }
+    h1 span {
+      display: block;
+      font-family: var(--serif); font-style: italic; font-weight: 400;
+      letter-spacing: -0.02em;
+      font-size: 1.12em;
+      color: var(--accent);
+    }
+    .subtitle {
+      text-align: center; color: var(--muted); font-size: 1rem; line-height: 1.55;
+      max-width: 40ch; margin: 0 auto 34px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 26px; padding: 24px;
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+    }
+
+    /* the vinyl: this is the one memorable thing */
+    .dropzone {
+      display: block; position: relative;
+      border: 1.5px dashed var(--line-strong);
+      border-radius: 18px; padding: 30px 16px 26px; text-align: center; cursor: pointer; margin-bottom: 22px;
+      color: var(--muted); font-size: 0.95rem;
+      background: radial-gradient(60% 80% at 50% 0%, rgba(255, 79, 135, 0.07), transparent 70%);
+      transition: border-color 0.35s var(--ease), background 0.35s var(--ease), color 0.35s var(--ease);
+    }
+    .dropzone::before {
+      content: "";
+      display: block; width: 112px; height: 112px; margin: 0 auto 18px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, #07060b 0 3%, var(--accent) 4% 17%, #0b0a10 18% 20%, transparent 21%),
+        conic-gradient(from 0deg, transparent 0 18%, rgba(255, 255, 255, 0.16) 25%, transparent 32% 68%, rgba(255, 255, 255, 0.12) 75%, transparent 82%),
+        repeating-radial-gradient(circle at center, #18141f 0 2px, #0c0a12 3px 4px);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 18px 40px -12px rgba(255, 79, 135, 0.35);
+      animation: spin 7s linear infinite paused;
+      transition: box-shadow 0.4s var(--ease);
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); color: var(--text); background: radial-gradient(60% 80% at 50% 0%, rgba(255, 79, 135, 0.14), transparent 70%); }
+    .dropzone:hover::before, .dropzone.dragover::before { animation-play-state: running; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 18px 50px -8px rgba(255, 79, 135, 0.6); }
+    .dropzone:has(#preview-img[style*="inline"])::before { display: none; }
+    .dropzone:focus-within { border-color: var(--accent); }
+    .dropzone img { max-height: 240px; max-width: 100%; border-radius: 12px; box-shadow: 0 20px 50px -20px #000; animation: pop 0.5s var(--ease); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+
+    label.field-label {
+      display: block; font-size: 0.85rem; font-weight: 500;
+      color: var(--muted); margin-bottom: 8px;
+    }
+    input[type="text"], input[type="email"], input[type="number"], select {
+      width: 100%; background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--line); color: var(--text);
+      padding: 14px 16px; border-radius: 12px; margin-bottom: 20px; font-size: 1rem;
+      transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease), background 0.25s var(--ease);
+    }
+    input::placeholder { color: #5a5368; }
+    input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); background: rgba(0, 0, 0, 0.5); }
+    select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); background: rgba(0, 0, 0, 0.5); }
+    select option { background: var(--surface-solid); color: var(--text); }
+    .field-row { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 12px; }
+    .field-row.three { grid-template-columns: repeat(3, 1fr); }
+    .field-row > div { min-width: 0; }
+    .field-row input, .field-row select { margin-bottom: 20px; }
+    .helper-note { color: var(--muted); font-size: 0.82rem; line-height: 1.45; margin: -7px 2px 20px; }
+
+    button.submit-btn {
+      width: 100%; position: relative; overflow: hidden;
+      background: var(--accent); color: #fff;
+      font-family: var(--display); font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em;
+      padding: 16px; border: none; border-radius: 14px; cursor: pointer;
+      box-shadow: 0 10px 30px -10px rgba(255, 79, 135, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+    }
+    button.submit-btn::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+      transform: translateX(-120%);
+    }
+    button.submit-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 16px 40px -10px rgba(255, 79, 135, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+    button.submit-btn:hover:not(:disabled)::after { transform: translateX(120%); transition: transform 0.8s var(--ease); }
+    button.submit-btn:active:not(:disabled) { transform: translateY(0); }
+    button.submit-btn:disabled { cursor: progress; background: #2a2236; color: #cfc6dc; box-shadow: none; }
+    button.submit-btn:disabled::after { transform: none; animation: scan 1.4s linear infinite; }
+    @keyframes scan { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+
+    #results-section { display: none; }
+    .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+    .results-header h2 { font-family: var(--display); font-size: 1.6rem; font-weight: 800; letter-spacing: -0.035em; }
+    .reset-btn {
+      background: none; border: 1px solid var(--line); color: var(--muted);
+      padding: 8px 14px; border-radius: 99px; font-size: 0.85rem; cursor: pointer;
+      transition: color 0.25s var(--ease), border-color 0.25s var(--ease);
+    }
+    .reset-btn:hover { color: var(--text); border-color: var(--line-strong); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+    .your-screenshots {
+      display: flex; align-items: center; gap: 12px; margin: -4px 0 22px; padding: 12px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    }
+    .your-screenshots-title { flex: 0 0 auto; font-family: var(--display); font-size: 0.9rem; font-weight: 700; }
+    .your-screenshots-list { display: flex; gap: 7px; min-width: 0; overflow-x: auto; }
+    .your-screenshots-list img, .screenshot-thumb {
+      width: 42px; height: 42px; flex: 0 0 auto; object-fit: cover; border-radius: 8px;
+      border: 1px solid var(--line-strong);
+    }
+    .add-screenshot-btn {
+      flex: 0 0 auto; background: var(--accent-soft); border: 1px solid rgba(255, 79, 135, 0.35);
+      color: var(--text); padding: 8px 11px; border-radius: 10px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .add-screenshot-btn:hover { border-color: var(--accent); background: rgba(255, 79, 135, 0.25); }
+    .twin-card {
+      background: var(--surface-solid);
+      border: 1px solid var(--line);
+      border-radius: 20px; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between;
+      opacity: 0; animation: deal 0.7s var(--ease) forwards;
+      transition: border-color 0.3s var(--ease), transform 0.4s var(--ease), box-shadow 0.4s var(--ease);
+    }
+    .twin-card:hover { border-color: rgba(255, 79, 135, 0.4); transform: translateY(-4px); box-shadow: 0 24px 50px -24px rgba(255, 79, 135, 0.45); }
+    @keyframes deal { from { opacity: 0; transform: translateY(26px) rotate(1.2deg) scale(0.97); } to { opacity: 1; transform: none; } }
+
+    .img-wrap { position: relative; height: 230px; background: #000; overflow: hidden; }
+    .img-wrap::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--surface-solid) 0%, transparent 45%); pointer-events: none; }
+    .img-wrap img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.8s var(--ease); }
+    .twin-card:hover .img-wrap img { transform: scale(1.05); }
+    .main-twin-image { width: 100%; height: 100%; object-fit: cover; transition: transform 0.8s var(--ease), opacity 0.2s var(--ease); }
+    .twin-thumbnails { display: flex; gap: 7px; padding: 10px 12px 0; overflow-x: auto; }
+    .twin-thumbnail-btn { padding: 0; background: none; border: 0; cursor: pointer; border-radius: 9px; line-height: 0; }
+    .twin-thumbnail-btn.active .screenshot-thumb { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .twin-meta { color: var(--muted); font-size: 0.82rem; margin: 0 0 12px; }
+    .badge {
+      position: absolute; top: 12px; right: 12px; z-index: 2;
+      background: var(--accent); color: #fff;
+      font-family: var(--display); font-weight: 700; font-size: 0.8rem;
+      padding: 5px 12px; border-radius: 99px;
+      box-shadow: 0 6px 20px -4px rgba(255, 79, 135, 0.7);
+    }
+    .twin-body { padding: 14px 16px 6px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .tag {
+      color: #d9d2e6; font-size: 0.78rem; padding: 4px 10px; border-radius: 99px;
+      border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03);
+    }
+    .matched-tags { margin-bottom: 9px; }
+    .matched-label { color: #8af0b1; font-size: 0.78rem; font-weight: 600; padding: 4px 2px; }
+    .matched-tag { color: #b6ffd0; border-color: rgba(93, 221, 141, 0.42); background: rgba(76, 196, 122, 0.12); }
+    .other-artists { margin-bottom: 12px; }
+    .copy-btn {
+      width: 100%; background: rgba(255, 255, 255, 0.04); color: var(--text);
+      border: 1px solid var(--line); padding: 12px; border-radius: 12px;
+      font-weight: 600; font-size: 0.92rem; cursor: pointer;
+      transition: background 0.25s var(--ease), border-color 0.25s var(--ease), color 0.25s var(--ease);
+    }
+    .copy-btn:hover { background: var(--accent-soft); border-color: rgba(255, 79, 135, 0.5); }
+    .location-host { position: relative; }
+    .location-suggestions { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% - 18px); max-height: 210px; overflow: auto; background: #17131f; border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,.45); padding: 5px; }
+    .location-suggestions[hidden] { display: none; }
+    .location-option { display: block; width: 100%; border: 0; border-radius: 8px; padding: 10px; text-align: left; color: var(--text); background: transparent; cursor: pointer; font: .88rem var(--body); }
+    .location-option:hover { background: var(--accent-soft); }
+    .toast { position: fixed; z-index: 300; left: 50%; bottom: 78px; transform: translate(-50%, 28px); opacity: 0; pointer-events: none; color: #effff4; background: #163822; border: 1px solid rgba(93,221,141,.55); border-radius: 99px; padding: 11px 17px; box-shadow: 0 14px 36px rgba(0,0,0,.42); transition: opacity .3s var(--ease), transform .3s var(--ease); }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .card-confirmation { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; text-align: center; border-radius: inherit; background: rgba(14, 35, 23, .96); opacity: 0; transition: opacity .3s var(--ease); }
+    .card-confirmation.show { opacity: 1; }
+    .confirmation-check { font-size: 3rem; animation: check-pop .5s var(--ease); }
+    .card-confirmation p { margin-top: 10px; color: #c7ffda; font-weight: 600; }
+    .modal.is-closing { opacity: 0; transform: translateY(12px); transition: opacity .3s var(--ease), transform .3s var(--ease); }
+    @keyframes check-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .overlay { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(4, 3, 8, 0.78); backdrop-filter: blur(12px); }
+    .overlay[hidden] { display: none; }
+    .modal { position: relative; width: min(820px, 100%); max-height: min(88vh, 850px); overflow: auto; background: #100e17; border: 1px solid var(--line-strong); border-radius: 24px; padding: clamp(18px, 4vw, 30px); box-shadow: 0 30px 100px rgba(0,0,0,.7); }
+    .modal-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .modal-title { font: 800 clamp(1.4rem, 5vw, 2rem)/1 var(--display); letter-spacing: -.04em; }
+    .close-modal { border: 1px solid var(--line); color: var(--muted); background: transparent; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 1.2rem; }
+    .intro-copy { color: var(--muted); line-height: 1.55; margin: 10px 0 18px; }
+    .intro-points { display: grid; gap: 12px; margin: 20px 0; }
+    .intro-point { padding: 14px; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; }
+    .intro-point strong { display: block; color: var(--text); margin-bottom: 4px; }
+    .card-filters { display: grid; grid-template-columns: 1fr 1fr 1.4fr auto; gap: 8px; margin-bottom: 16px; }
+    .card-filters select, .card-filters input { margin: 0; padding: 10px; font-size: .88rem; }
+    .view-toggle { white-space: nowrap; }
+    .deck { min-height: 390px; display: grid; place-items: center; }
+    .missing-card { width: min(430px, 100%); min-height: 360px; padding: 22px; border-radius: 22px; border: 1px solid var(--line-strong); background: linear-gradient(145deg, rgba(106,77,255,.18), rgba(255,79,135,.1)), var(--surface-solid); box-shadow: 0 20px 50px rgba(0,0,0,.32); touch-action: pan-y; }
+    .missing-card h3 { font: 800 1.7rem var(--display); letter-spacing: -.04em; margin-bottom: 4px; }
+    .missing-kicker { color: var(--accent); font-size: .76rem; font-weight: 700; letter-spacing: .1em; }
+    .posted-by-you { display: inline-block; margin: 7px 0; color: #b6ffd0; background: rgba(76, 196, 122, 0.12); border: 1px solid rgba(93, 221, 141, 0.42); border-radius: 99px; padding: 4px 9px; font-size: .74rem; font-weight: 700; }
+    .social-badge { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 12px; padding: 7px 10px; color: #eee8f6; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 10px; font-size: .84rem; font-weight: 600; }
+    .missing-meta { color: var(--muted); margin: 8px 0 14px; font-size: .88rem; }
+    .missing-note { color: #ddd6e8; font: italic 1.12rem/1.35 var(--serif); margin: 12px 0 16px; }
+    .missing-fields { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; color: var(--muted); font-size: .8rem; margin-bottom: 13px; }
+    .missing-fields strong { color: var(--text); display: block; font-size: .84rem; }
+    .deck-actions { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+    .deck-actions button { min-width: 120px; }
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    .cards-grid .missing-card { width: auto; min-height: 0; }
+    .cards-empty { color: var(--muted); text-align: center; padding: 36px 10px; }
+
+    .ad-banner {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 60px;
+      background: rgba(12, 10, 18, 0.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; color: #6c647a; z-index: 100;
+    }
+
+    /* one orchestrated entrance on page load */
+    header, h1, .subtitle, #match-form {
+      animation: rise 0.9s var(--ease) both;
+    }
+    h1 { animation-delay: 0.08s; }
+    .subtitle { animation-delay: 0.18s; }
+    #match-form { animation-delay: 0.3s; }
+    @keyframes rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    @media (max-width: 480px) {
+      .card { padding: 18px; border-radius: 22px; }
+      .container { margin-top: 24px; }
+      .field-row { grid-template-columns: 1fr; gap: 0; }
+      .field-row.three { grid-template-columns: 1fr; }
+      header { align-items: flex-start; }
+      .nav-actions { max-width: 270px; }
+      .coffee-btn { display: none; }
+      .card-filters { grid-template-columns: 1fr 1fr; }
+      .card-filters input { grid-column: 1/-1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">🎵 Yotwin</div>
+    <a href="https://buymeacoffee.com" target="_blank" class="coffee-btn">☕ Buy me a coffee</a>
+    <div class="nav-actions"><button class="nav-btn" type="button" id="cards-btn">🃏 Cards</button><button class="nav-btn" type="button" id="create-card-btn">✍️ Create Card</button><button class="how-btn" type="button" id="how-btn">? How it works</button></div>
+  </header>
+
+  <div class="container">
+    <div id="upload-section">
+      <h1>Find Your <span>Spotify Twins</span></h1>
+      <p class="subtitle">Drop your Wrapped, receipt, or top artists screenshot to match with your taste twins.</p>
+
+      <form id="match-form" class="card">
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="file-input" accept="image/*" required hidden />
+          <div id="dropzone-text">📸 Tap to upload your music screenshot</div>
+          <img id="preview-img" style="display:none;" />
+        </label>
+
+        <div class="field-row">
+          <div>
+            <label class="field-label" for="platform-input">Platform</label>
+            <select id="platform-input" required>
+              <option value="Instagram">Instagram</option>
+              <option value="Snapchat">Snapchat</option>
+              <option value="Reddit">Reddit</option>
+              <option value="X (Twitter)">X (Twitter)</option>
+              <option value="Discord">Discord</option>
+              <option value="Facebook">Facebook</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="social-input">Username / ID</label>
+            <input type="text" id="social-input" placeholder="e.g. @yourhandle" required />
+          </div>
+        </div>
+
+        <p class="helper-note">Uploading more Wrapped screenshots? Use the exact same email or social ID as before so we combine your screenshots and don't match you with yourself.</p>
+
+        <label class="field-label">Email (Only used to notify you on a match)</label>
+        <input type="email" id="email-input" placeholder="yourname@gmail.com" pattern="^[a-zA-Z0-9._%+-]+@gmail\.com$" required />
+
+        <div class="field-row three">
+          <div>
+            <label class="field-label" for="age-input">Age</label>
+            <input type="number" id="age-input" min="13" max="99" placeholder="e.g. 21" required />
+          </div>
+          <div>
+            <label class="field-label" for="gender-input">Gender <span aria-hidden="true">(optional)</span></label>
+            <select id="gender-input">
+              <option value="">Prefer not to say</option>
+              <option value="Female">Female</option>
+              <option value="Male">Male</option>
+              <option value="Non-binary">Non-binary</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="star-sign-input">Star Sign <span aria-hidden="true">(optional)</span></label>
+            <select id="star-sign-input"><option value="">Prefer not to say</option><option>Aries</option><option>Taurus</option><option>Gemini</option><option>Cancer</option><option>Leo</option><option>Virgo</option><option>Libra</option><option>Scorpio</option><option>Sagittarius</option><option>Capricorn</option><option>Aquarius</option><option>Pisces</option></select>
+          </div>
+        </div>
+
+        <button type="submit" class="submit-btn" id="submit-btn">✨ Find My Twins</button>
+      </form>
+    </div>
+
+    <div id="results-section">
+      <div class="results-header">
+        <h2>Your Spotify Twins</h2>
+        <button class="reset-btn" onclick="resetApp()">Upload another</button>
+      </div>
+      <div class="your-screenshots" id="your-screenshots" hidden>
+        <div class="your-screenshots-title">Your Screenshots</div>
+        <div class="your-screenshots-list" id="your-screenshots-list"></div>
+        <button class="add-screenshot-btn" type="button" id="add-screenshot-btn">+ Add another screenshot</button>
+      </div>
+      <div class="grid" id="results-grid"></div>
+    </div>
+  </div>
+
+  <div class="ad-banner">
+    Ad Space — Paste your Adsterra / Monetag script or Sponsor Link here
+  </div>
+
+  <section class="overlay" id="intro-modal" hidden><div class="modal"><div class="modal-top"><h2 class="modal-title">How Yotwin Works</h2><button class="close-modal" type="button" data-close="intro-modal">×</button></div><p class="intro-copy">Find people who really get the music you love—at your pace.</p><div class="intro-points"><div class="intro-point"><strong>Exact Twin Cards</strong>Browse and swipe all posted Missing Twin cards, with socials visible and no match wall. You can post a text card for the exact twin you want: location, age, star sign, listening time, song, and shared artists.</div><div class="intro-point"><strong>Instant Taste Match (On the Go)</strong>Upload your Spotify Wrapped or top-songs screenshot for an immediate taste match and their socials.</div></div><button class="submit-btn" type="button" id="intro-continue">Continue →</button></div></section>
+  <section class="overlay" id="cards-modal" hidden><div class="modal"><div class="modal-top"><h2 class="modal-title">Missing Twin Cards</h2><button class="close-modal" type="button" data-close="cards-modal">×</button></div><div class="card-filters"><select id="card-sign-filter"><option value="">Any star sign</option><option>Aries</option><option>Taurus</option><option>Gemini</option><option>Cancer</option><option>Leo</option><option>Virgo</option><option>Libra</option><option>Scorpio</option><option>Sagittarius</option><option>Capricorn</option><option>Aquarius</option><option>Pisces</option></select><select id="card-age-filter"><option value="">Any age</option><option value="13-17">13–17</option><option value="18-24">18–24</option><option value="25-34">25–34</option><option value="35-99">35+</option></select><input id="card-search" type="text" placeholder="Search artist or location" /><button class="nav-btn view-toggle" type="button" id="grid-toggle">Grid</button></div><div class="deck" id="cards-deck"></div><div class="cards-grid" id="cards-grid" hidden></div><div class="deck-actions" id="deck-actions"><button class="reset-btn" type="button" id="skip-card">← Skip</button><button class="nav-btn" type="button" id="next-card">Next →</button></div></div></section>
+  <section class="overlay" id="create-card-modal" hidden><form class="modal" id="create-card-form"><div class="modal-top"><h2 class="modal-title">Create Missing Twin Card</h2><button class="close-modal" type="button" data-close="create-card-modal">×</button></div><div class="field-row"><div><label class="field-label">Twin Location</label><input id="card-location" type="text" required /></div><div><label class="field-label">Twin Age</label><input id="card-age" type="number" min="13" max="99" /></div></div><div class="field-row"><div><label class="field-label">Twin Star Sign</label><select id="card-star"><option value="">Prefer not to say</option><option>Aries</option><option>Taurus</option><option>Gemini</option><option>Cancer</option><option>Leo</option><option>Virgo</option><option>Libra</option><option>Scorpio</option><option>Sagittarius</option><option>Capricorn</option><option>Aquarius</option><option>Pisces</option></select></div><div><label class="field-label">Usually Listens</label><input id="card-listens" type="text" placeholder="Late Night" /></div></div><div class="field-row"><div><label class="field-label">Joined Date</label><input id="card-joined" type="text" placeholder="April 2025" /></div><div><label class="field-label">Song Suggested</label><input id="card-song" type="text" /></div></div><label class="field-label">Artists in Common</label><input id="card-artists" type="text" placeholder="Artist one, Artist two" /><label class="field-label">Your Message / Note</label><input id="card-note" type="text" required /><div class="field-row"><div><label class="field-label">Social Platform</label><select id="card-platform"><option>Instagram</option><option>Snapchat</option><option>Reddit</option><option>X (Twitter)</option><option>Discord</option><option>Facebook</option></select></div><div><label class="field-label">Handle</label><input id="card-social" type="text" required /></div></div><label class="field-label">Email</label><input id="card-email" type="email" required /><button class="submit-btn" type="submit">Post My Card</button></form></section>
+  <script>
+    const fileInput = document.getElementById('file-input');
+    const previewImg = document.getElementById('preview-img');
+    const dropzoneText = document.getElementById('dropzone-text');
+    const form = document.getElementById('match-form');
+    const submitBtn = document.getElementById('submit-btn');
+    const yourScreenshots = document.getElementById('your-screenshots');
+    const yourScreenshotsList = document.getElementById('your-screenshots-list');
+
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      if (file) {
+        previewImg.src = URL.createObjectURL(file);
+        previewImg.style.display = 'inline-block';
+        dropzoneText.style.display = 'none';
+      }
+    });
+
+    // drag & drop support (visual only addition)
+    const dropzone = document.getElementById('dropzone');
+    ['dragenter', 'dragover'].forEach((ev) =>
+      dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('dragover'); })
+    );
+    ['dragleave', 'drop'].forEach((ev) =>
+      dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('dragover'); })
+    );
+    dropzone.addEventListener('drop', (e) => {
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        fileInput.dispatchEvent(new Event('change'));
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email-input').value.trim();
+      if (!email.toLowerCase().endsWith('@gmail.com')) {
+        showToast('Please enter a valid @gmail.com address so we can notify you when your twin matches.');
+        return;
+      }
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Scanning taste & finding twins...';
+
+      const formData = new FormData();
+      formData.append('screenshot', fileInput.files[0]);
+      formData.append('platform', document.getElementById('platform-input').value);
+      formData.append('socialId', document.getElementById('social-input').value);
+      formData.append('email', document.getElementById('email-input').value);
+      formData.append('age', document.getElementById('age-input').value);
+      formData.append('gender', document.getElementById('gender-input').value);
+      formData.append('starSign', document.getElementById('star-sign-input').value);
+      ['email-input', 'platform-input', 'social-input', 'age-input', 'gender-input', 'star-sign-input'].forEach((id) => localStorage.setItem(`yotwin:${id}`, document.getElementById(id).value));
+      const platform = document.getElementById('platform-input').value;
+      const socialId = document.getElementById('social-input').value.trim();
+      const savedHandle = platform === 'Reddit' ? `Reddit: u/${socialId.replace(/^u\//i, '')}` : `${platform}: ${socialId}`;
+      localStorage.setItem('yotwin_user', JSON.stringify({ email: document.getElementById('email-input').value.trim().toLowerCase(), socialHandle: savedHandle }));
+
+      try {
+        const res = await fetch('/api/match', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+        renderResults(data.matches, data.yourImageUrls);
+        showToast('✨ Screenshots scanned & saved!');
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '✨ Find My Twins';
+      }
+    });
+
+    // Only allow http(s) image URLs; anything else (javascript:, data:, etc.) is dropped
+    function safeImageUrl(url) {
+      try {
+        const u = new URL(String(url), window.location.origin);
+        if (u.protocol === 'https:' || u.protocol === 'http:') return u.href;
+      } catch (_) {}
+      return '';
+    }
+
+    // Small helper: build elements with textContent only (never innerHTML) so user data can't inject markup
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function renderResults(matches, yourImageUrls) {
+      document.getElementById('upload-section').style.display = 'none';
+      document.getElementById('results-section').style.display = 'block';
+      const grid = document.getElementById('results-grid');
+      grid.replaceChildren();
+      yourScreenshotsList.replaceChildren();
+
+      const safeYourImages = (Array.isArray(yourImageUrls) ? yourImageUrls : [])
+        .map(safeImageUrl)
+        .filter(Boolean);
+      yourScreenshots.hidden = safeYourImages.length === 0;
+      safeYourImages.forEach((imgSrc, index) => {
+        const img = document.createElement('img');
+        img.src = imgSrc;
+        img.alt = 'Your screenshot ' + (index + 1);
+        img.loading = 'lazy';
+        yourScreenshotsList.appendChild(img);
+      });
+
+      if (!Array.isArray(matches) || !matches.length) {
+        const empty = el('div', 'card', 'You are the first one here! Your profile is saved—we will email you when your twin joins.');
+        empty.textContent = "We couldn't find your twin on the spot, but we are actively finding it — we will send you an email the second they join!";
+        empty.style.gridColumn = '1/-1';
+        empty.style.textAlign = 'center';
+        grid.appendChild(empty);
+        return;
+      }
+
+      matches.forEach((twin, i) => {
+        const pct = Math.max(0, Math.min(100, Math.round(Number(twin.similarity) * 100) || 0));
+        const handle = String(twin.social_handle ?? '');
+        const rawHandle = handle.includes(':') ? handle.slice(handle.indexOf(':') + 1).trim() : handle;
+
+        const card = el('div', 'twin-card');
+        card.style.animationDelay = (i * 0.09) + 's';
+
+        const top = document.createElement('div');
+
+        const imgWrap = el('div', 'img-wrap');
+        let thumbnails;
+        const imageUrls = [
+          twin.best_image_url,
+          ...(Array.isArray(twin.ordered_image_urls) && twin.ordered_image_urls.length
+            ? twin.ordered_image_urls
+            : (Array.isArray(twin.image_urls) && twin.image_urls.length ? twin.image_urls : [twin.image_url])),
+        ]
+          .map(safeImageUrl)
+          .filter(Boolean)
+          .filter((url, index, urls) => urls.indexOf(url) === index);
+        if (imageUrls.length) {
+          const mainImage = document.createElement('img');
+          mainImage.className = 'main-twin-image';
+          mainImage.src = imageUrls[0];
+          mainImage.alt = 'Twin screenshot 1';
+          mainImage.loading = 'lazy';
+          imgWrap.appendChild(mainImage);
+
+          if (imageUrls.length > 1) {
+            thumbnails = el('div', 'twin-thumbnails');
+            imageUrls.forEach((imgSrc, imageIndex) => {
+              const thumbButton = el('button', 'twin-thumbnail-btn');
+              thumbButton.type = 'button';
+              if (imageIndex === 0) thumbButton.classList.add('active');
+              const thumb = document.createElement('img');
+              thumb.className = 'screenshot-thumb';
+              thumb.src = imgSrc;
+              thumb.alt = 'Show twin screenshot ' + (imageIndex + 1);
+              thumb.loading = 'lazy';
+              thumbButton.appendChild(thumb);
+              thumbButton.addEventListener('click', () => {
+                mainImage.src = imgSrc;
+                mainImage.alt = 'Twin screenshot ' + (imageIndex + 1);
+                thumbnails.querySelectorAll('.twin-thumbnail-btn').forEach((button) => button.classList.remove('active'));
+                thumbButton.classList.add('active');
+              });
+              thumbnails.appendChild(thumbButton);
+            });
+          }
+        }
+        imgWrap.appendChild(el('span', 'badge', pct + '% Twin'));
+
+        const body = el('div', 'twin-body');
+        const age = Number(twin.age);
+        const gender = String(twin.gender ?? '').trim();
+        if (Number.isFinite(age) && age > 0) {
+          body.appendChild(el('p', 'twin-meta', gender ? `${age} • ${gender}` : String(age)));
+        }
+        const starSign = String(twin.star_sign ?? '').trim();
+        if (Number.isFinite(age) && age > 0 && starSign) body.querySelector('.twin-meta').textContent = [age, starSign, gender].filter(Boolean).join(' • ');
+        const sharedArtists = Array.isArray(twin.shared_artists) ? twin.shared_artists : [];
+        if (sharedArtists.length) {
+          const matchedTags = el('div', 'tags matched-tags');
+          matchedTags.appendChild(el('span', 'matched-label', 'Matched on:'));
+          sharedArtists.slice(0, 4)
+            .forEach((artist) => matchedTags.appendChild(el('span', 'tag matched-tag', String(artist))));
+          body.appendChild(matchedTags);
+        }
+        const sharedLower = new Set(sharedArtists.map((artist) => String(artist).toLowerCase()));
+        const tags = el('div', 'tags other-artists');
+        (Array.isArray(twin.extracted_artists) ? twin.extracted_artists : [])
+          .filter((artist) => !sharedLower.has(String(artist).toLowerCase()))
+          .slice(0, 4)
+          .forEach((a) => tags.appendChild(el('span', 'tag', String(a))));
+        if (tags.childElementCount) body.appendChild(tags);
+
+        top.appendChild(imgWrap);
+        if (thumbnails) top.appendChild(thumbnails);
+        top.appendChild(body);
+
+        const footer = document.createElement('div');
+        footer.style.padding = '0 14px 14px';
+        const btn = el('button', 'copy-btn', '📋 ' + handle);
+        btn.type = 'button';
+        btn.addEventListener('click', () => copyText(btn, rawHandle));
+        footer.appendChild(btn);
+
+        card.appendChild(top);
+        card.appendChild(footer);
+        grid.appendChild(card);
+      });
+    }
+
+    function copyText(btn, text) {
+      const orig = btn.textContent;
+      const done = () => {
+        btn.textContent = '✅ Copied!';
+        setTimeout(() => (btn.textContent = orig), 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {});
+      }
+    }
+
+    function resetApp() {
+      document.getElementById('results-section').style.display = 'none';
+      document.getElementById('upload-section').style.display = 'block';
+    }
+
+    document.getElementById('add-screenshot-btn').addEventListener('click', resetApp);
+
+    const cardState = { all: [], filtered: [], index: 0, grid: false, dragStart: null };
+    const byId = (id) => document.getElementById(id);
+    function showModal(id) { byId(id).hidden = false; }
+    function hideModal(id) { byId(id).hidden = true; }
+    function cardValue(card, key) { return String(card[key] ?? ''); }
+    function socialBadgeText(handle) {
+      const [platform = 'Social', ...rest] = String(handle || '').split(':');
+      const value = rest.join(':').trim() || String(handle || '');
+      const icons = { Instagram: '📸', Snapchat: '👻', Reddit: '👽', 'X (Twitter)': '𝕏', Discord: '💬', Facebook: '📘' };
+      return `${icons[platform] || '🔗'} ${platform}: ${value}`;
+    }
+    function currentUser() { try { return JSON.parse(localStorage.getItem('yotwin_user') || '{}'); } catch (_) { return {}; } }
+    function isMyCard(card) { const user = currentUser(); return Boolean(user.email && card.email === user.email) || Boolean(user.socialHandle && card.social_handle === user.socialHandle); }
+    function renderMissingCard(card) {
+      const node = el('article', 'missing-card');
+      node.appendChild(el('div', 'missing-kicker', 'MY TWIN'));
+      if (isMyCard(card)) node.appendChild(el('span', 'posted-by-you', 'Posted by You'));
+      node.appendChild(el('h3', '', cardValue(card, 'twin_location') || 'Somewhere out there'));
+      const meta = [card.twin_age, cardValue(card, 'twin_sign')].filter(Boolean).join(' • ');
+      if (meta) node.appendChild(el('p', 'missing-meta', meta));
+      const fields = el('div', 'missing-fields');
+      [['Usually listens', 'usually_listens'], ['Joined', 'joined_date'], ['Song suggested', 'song_suggested']].forEach(([label, key]) => {
+        if (!cardValue(card, key)) return;
+        const field = el('div'); field.appendChild(el('strong', '', label)); field.appendChild(el('span', '', cardValue(card, key))); fields.appendChild(field);
+      });
+      if (fields.childElementCount) node.appendChild(fields);
+      const artists = Array.isArray(card.artists_in_common) ? card.artists_in_common : [];
+      if (artists.length) { const tags = el('div', 'tags'); tags.appendChild(el('span', 'matched-label', 'Artists in common:')); artists.forEach((artist) => tags.appendChild(el('span', 'tag matched-tag', String(artist)))); node.appendChild(tags); }
+      if (cardValue(card, 'custom_note')) node.appendChild(el('p', 'missing-note', cardValue(card, 'custom_note')));
+      node.appendChild(el('div', 'social-badge', socialBadgeText(cardValue(card, 'social_handle'))));
+      const copy = el('button', 'copy-btn', `Copy ${cardValue(card, 'social_handle')}`); copy.type = 'button'; copy.addEventListener('click', () => copyText(copy, cardValue(card, 'social_handle'))); node.appendChild(copy);
+      if (isMyCard(card)) {
+        copy.hidden = true;
+        const remove = el('button', 'copy-btn', '🗑️ Delete My Card');
+        remove.type = 'button';
+        remove.addEventListener('click', async () => {
+          const user = currentUser();
+          const response = await fetch(`/api/twin-cards/${encodeURIComponent(card.id)}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: user.email, socialHandle: user.socialHandle }) });
+          if (!response.ok) return alert('Could not delete your card.');
+          await loadCards();
+        });
+        node.appendChild(remove);
+      }
+      return node;
+    }
+    function applyCardFilters() {
+      const sign = byId('card-sign-filter').value;
+      const ageRange = byId('card-age-filter').value;
+      const query = byId('card-search').value.trim().toLowerCase();
+      cardState.filtered = cardState.all.filter((card) => {
+        const age = Number(card.twin_age);
+        const inAge = !ageRange || (Number.isFinite(age) && age >= Number(ageRange.split('-')[0]) && age <= Number(ageRange.split('-')[1]));
+        const text = cardValue(card, 'twin_location').toLowerCase();
+        return (!sign || card.twin_sign === sign) && inAge && (!query || text.includes(query));
+      });
+      cardState.index = 0; renderCards();
+    }
+    function renderCards() {
+      const deck = byId('cards-deck'); const grid = byId('cards-grid'); deck.replaceChildren(); grid.replaceChildren();
+      if (!cardState.filtered.length) { deck.appendChild(el('p', 'cards-empty', 'No twin cards match these filters yet.')); return; }
+      cardState.index %= cardState.filtered.length;
+      if (cardState.grid) { grid.hidden = false; deck.hidden = true; byId('deck-actions').hidden = true; cardState.filtered.forEach((card) => grid.appendChild(renderMissingCard(card))); }
+      else { grid.hidden = true; deck.hidden = false; byId('deck-actions').hidden = false; deck.appendChild(renderMissingCard(cardState.filtered[cardState.index])); }
+    }
+    function advanceCard(step) { if (!cardState.filtered.length) return; cardState.index = (cardState.index + step + cardState.filtered.length) % cardState.filtered.length; renderCards(); }
+    async function loadCards() { const response = await fetch('/api/twin-cards'); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Could not load cards'); cardState.all = Array.isArray(data.cards) ? data.cards : []; applyCardFilters(); }
+    async function openCards() { showModal('cards-modal'); try { await loadCards(); } catch (error) { byId('cards-deck').replaceChildren(el('p', 'cards-empty', error.message)); } }
+    ['card-sign-filter', 'card-age-filter', 'card-search'].forEach((id) => byId(id).addEventListener(id === 'card-search' ? 'input' : 'change', applyCardFilters));
+    byId('cards-btn').addEventListener('click', openCards);
+    byId('skip-card').addEventListener('click', () => advanceCard(-1)); byId('next-card').addEventListener('click', () => advanceCard(1));
+    byId('grid-toggle').addEventListener('click', () => { cardState.grid = !cardState.grid; byId('grid-toggle').textContent = cardState.grid ? 'Deck' : 'Grid'; renderCards(); });
+    byId('cards-deck').addEventListener('pointerdown', (event) => { cardState.dragStart = event.clientX; });
+    byId('cards-deck').addEventListener('pointerup', (event) => { if (cardState.dragStart === null) return; const delta = event.clientX - cardState.dragStart; cardState.dragStart = null; if (Math.abs(delta) > 45) advanceCard(delta > 0 ? -1 : 1); });
+    document.addEventListener('keydown', (event) => { if (!byId('cards-modal').hidden && !cardState.grid) { if (event.key === 'ArrowLeft') advanceCard(-1); if (event.key === 'ArrowRight') advanceCard(1); } });
+    byId('create-card-btn').addEventListener('click', () => { ['email', 'platform', 'social'].forEach((name) => { const source = byId(`${name === 'social' ? 'social' : name}-input`) || byId(`${name}-input`); const target = byId(`card-${name}`); if (source && target) target.value = source.value; }); showModal('create-card-modal'); });
+    byId('how-btn').addEventListener('click', () => showModal('intro-modal'));
+    byId('intro-continue').addEventListener('click', () => { localStorage.setItem('yotwin:intro-seen', '1'); hideModal('intro-modal'); });
+    document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => hideModal(button.dataset.close)));
+    byId('create-card-form').addEventListener('submit', async (event) => { event.preventDefault(); const payload = { email: byId('card-email').value, platform: byId('card-platform').value, socialId: byId('card-social').value, twinLocation: byId('card-location').value, twinAge: byId('card-age').value, twinStarSign: byId('card-star').value, usuallyListens: byId('card-listens').value, joinedDate: byId('card-joined').value, songSuggested: byId('card-song').value, artistsInCommon: byId('card-artists').value, customNote: byId('card-note').value }; const response = await fetch('/api/twin-cards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); const data = await response.json(); if (!response.ok) return alert(data.error || 'Could not post card'); localStorage.setItem('yotwin_user', JSON.stringify({ email: payload.email.trim().toLowerCase(), socialHandle: data.card.social_handle })); event.currentTarget.reset(); showCardPostedConfirmation(); });
+    ['email-input', 'platform-input', 'social-input', 'age-input', 'gender-input', 'star-sign-input'].forEach((id) => { const stored = localStorage.getItem(`yotwin:${id}`); if (stored !== null) byId(id).value = stored; });
+    [['card-location', 'Twin Location *'], ['card-age', 'Twin Age *'], ['card-artists', 'Artists in Common *'], ['card-social', 'Your Handle *'], ['card-email', 'Your Email *'], ['card-listens', 'Usually Listens (Optional)'], ['card-joined', 'Joined Date (Optional)'], ['card-song', 'Song Suggested (Optional)'], ['card-note', 'Your Message / Note (Optional)']].forEach(([id, label]) => { const input = byId(id); input.required = ['card-location', 'card-age', 'card-artists', 'card-social', 'card-email'].includes(id); if (input.previousElementSibling && input.previousElementSibling.tagName === 'LABEL') input.previousElementSibling.textContent = label; });
+    const cardStar = byId('card-star'); cardStar.required = true; cardStar.querySelector('option[value=""]').remove(); cardStar.previousElementSibling.textContent = 'Twin Star Sign *';
+    const gmailPattern = '^[a-zA-Z0-9._%+-]+@gmail\\.com$';
+    byId('card-email').setAttribute('pattern', gmailPattern); byId('card-email').setAttribute('placeholder', 'yourname@gmail.com');
+    byId('create-card-form').addEventListener('submit', (event) => { const email = byId('card-email').value.trim(); if (!email.toLowerCase().endsWith('@gmail.com')) { event.preventDefault(); event.stopImmediatePropagation(); showToast('Please enter a valid @gmail.com address so we can notify you when your twin matches.'); } }, true);
+    [byId('email-input'), byId('card-email')].forEach((input) => input.addEventListener('invalid', () => showToast('Please enter a valid @gmail.com address so we can notify you when your twin matches.')));
+    byId('card-search').placeholder = 'Location'; byId('card-search').setAttribute('aria-label', 'Location'); byId('card-age-filter').setAttribute('aria-label', 'Age'); byId('card-sign-filter').setAttribute('aria-label', 'Star Sign');
+    const toast = el('div', 'toast'); document.body.appendChild(toast);
+    let toastTimer;
+    function showToast(message) { toast.textContent = message; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 3000); }
+    function showCardPostedConfirmation() {
+      const modal = byId('create-card-form');
+      const confirmation = el('div', 'card-confirmation');
+      confirmation.appendChild(el('div', 'confirmation-check', '✅'));
+      confirmation.appendChild(el('p', '', 'Card Posted! Taking you to the deck...'));
+      modal.appendChild(confirmation);
+      requestAnimationFrame(() => confirmation.classList.add('show'));
+      setTimeout(() => {
+        modal.classList.add('is-closing');
+        setTimeout(async () => { confirmation.remove(); modal.classList.remove('is-closing'); hideModal('create-card-modal'); showToast('✨ Twin Card is live!'); await openCards(); }, 300);
+      }, 1100);
+    }
+    function attachLocationAutocomplete(input) {
+      const host = input.parentElement; host.classList.add('location-host');
+      const list = el('div', 'location-suggestions'); list.hidden = true; host.appendChild(list);
+      let timer; let requestId = 0;
+      const close = () => { list.hidden = true; list.replaceChildren(); };
+      input.addEventListener('input', () => {
+        clearTimeout(timer); const query = input.value.trim();
+        if (query.length < 2) return close();
+        timer = setTimeout(async () => {
+          const id = ++requestId;
+          try {
+            const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=6&language=en&format=json`);
+            const data = await response.json(); if (id !== requestId) return;
+            list.replaceChildren();
+            (Array.isArray(data.results) ? data.results : []).forEach((item) => {
+              const label = [item.name, item.admin1 && item.admin1 !== item.name ? item.admin1 : '', item.country].filter(Boolean).join(', ');
+              const value = [item.name, item.country].filter(Boolean).join(', ');
+              const option = el('button', 'location-option', label); option.type = 'button';
+              option.addEventListener('click', () => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); close(); }); list.appendChild(option);
+            });
+            list.hidden = !list.childElementCount;
+          } catch (_) { close(); }
+        }, 250);
+      });
+      document.addEventListener('pointerdown', (event) => { if (!host.contains(event.target)) close(); });
+    }
+    attachLocationAutocomplete(byId('card-location'));
+    if (!localStorage.getItem('yotwin:intro-seen')) showModal('intro-modal');
+  </script>
+</body>
+</html>
