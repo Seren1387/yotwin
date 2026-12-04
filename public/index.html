@@ -73,14 +73,6 @@
       font-weight: 800; font-size: 1.4rem; letter-spacing: -0.04em;
       color: var(--text);
     }
-    .coffee-btn {
-      color: #ffd97a; text-decoration: none; font-weight: 600; font-size: 0.85rem;
-      padding: 8px 15px; border-radius: 99px;
-      border: 1px solid rgba(255, 217, 122, 0.28);
-      background: rgba(255, 217, 122, 0.06);
-      transition: background 0.3s var(--ease), border-color 0.3s var(--ease), transform 0.3s var(--ease);
-    }
-    .coffee-btn:hover { background: rgba(255, 217, 122, 0.14); border-color: rgba(255, 217, 122, 0.5); transform: translateY(-1px); }
     .nav-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
     .nav-btn, .how-btn { background: rgba(255,255,255,0.04); color: var(--text); border: 1px solid var(--line); border-radius: 99px; padding: 7px 10px; font: 600 0.78rem var(--body); cursor: pointer; }
     .how-btn { color: var(--muted); }
@@ -301,13 +293,9 @@
     .cards-grid .missing-card { width: auto; min-height: 0; }
     .cards-empty { color: var(--muted); text-align: center; padding: 36px 10px; }
 
-    .ad-banner {
-      position: fixed; bottom: 0; left: 0; right: 0; height: 60px;
-      background: rgba(12, 10, 18, 0.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-      border-top: 1px solid var(--line);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 0.8rem; color: #6c647a; z-index: 100;
-    }
+    #home-ads-grid { display: grid; place-items: center; width: min(100%, 680px); margin: 22px auto 0; padding: 0 16px; }
+    .native-ad-slot { width: 100%; max-width: 600px; overflow: hidden; text-align: center; }
+    .native-ad-slot > div { max-width: 100%; margin: 0 auto; }
 
     /* one orchestrated entrance on page load */
     header, h1, .subtitle, #match-form {
@@ -327,7 +315,6 @@
       .field-row.three { grid-template-columns: 1fr; }
       header { align-items: flex-start; }
       .nav-actions { max-width: 270px; }
-      .coffee-btn { display: none; }
       .card-filters { grid-template-columns: 1fr 1fr; }
       .card-filters input { grid-column: 1/-1; }
     }
@@ -339,7 +326,6 @@
 <body>
   <header>
     <div class="logo">🎵 Yotwin</div>
-    <a href="https://buymeacoffee.com" target="_blank" class="coffee-btn">☕ Buy me a coffee</a>
     <div class="nav-actions"><button class="nav-btn" type="button" id="cards-btn">🃏 Cards</button><button class="nav-btn" type="button" id="create-card-btn">✍️ Create Card</button><button class="how-btn" type="button" id="how-btn">? How it works</button></div>
   </header>
 
@@ -416,8 +402,11 @@
     </div>
   </div>
 
-  <div class="ad-banner">
-    Ad Space — Paste your Adsterra / Monetag script or Sponsor Link here
+  <div id="home-ads-grid">
+    <div class="native-ad-slot">
+      <script async fetchpriority="high" data-cfasync="false" src="https://bicea.org/21/aa1b589481b2e464991af4e6b3631bc1"></script>
+      <div id="container-aa1b589481b2e464991af4e6b3631bc1"></div>
+    </div>
   </div>
 
   <section class="overlay" id="intro-modal" hidden><div class="modal"><div class="modal-top"><h2 class="modal-title">How Yotwin Works</h2><button class="close-modal" type="button" data-close="intro-modal">×</button></div><p class="intro-copy">Find people who really get the music you love—at your pace.</p><div class="intro-points"><div class="intro-point"><strong>Exact Twin Cards</strong>Browse and swipe all posted Missing Twin cards, with socials visible and no match wall. You can post a text card for the exact twin you want: location, age, star sign, listening time, song, and shared artists.</div><div class="intro-point"><strong>Instant Taste Match (On the Go)</strong>Upload your Spotify Wrapped or top-songs screenshot for an immediate taste match and their socials.</div></div><button class="submit-btn" type="button" id="intro-continue">Continue →</button></div></section>
@@ -511,9 +500,20 @@
       return node;
     }
 
+    function loadResultsSocialBar() {
+      if (document.getElementById('adsterra-results-social-bar')) return;
+      const script = document.createElement('script');
+      script.id = 'adsterra-results-social-bar';
+      script.dataset.cfasync = 'false';
+      script.src = 'https://bicea.org/14/899bfb0271c3ce789234b323d2087a92';
+      document.body.appendChild(script);
+    }
+
     function renderResults(matches, yourImageUrls) {
       document.getElementById('upload-section').style.display = 'none';
       document.getElementById('results-section').style.display = 'block';
+      document.getElementById('home-ads-grid').style.display = 'none';
+      loadResultsSocialBar();
       const grid = document.getElementById('results-grid');
       grid.replaceChildren();
       yourScreenshotsList.replaceChildren();
@@ -653,6 +653,7 @@
     function resetApp() {
       document.getElementById('results-section').style.display = 'none';
       document.getElementById('upload-section').style.display = 'block';
+      document.getElementById('home-ads-grid').style.display = 'grid';
     }
 
     document.getElementById('add-screenshot-btn').addEventListener('click', resetApp);
